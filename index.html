@@ -715,10 +715,10 @@
 
     if (pct >= 30) {
       lines.push('');
-      lines.push('⚠️ *Превышен порог 30% по ОРВИ — требуется перевод класса на ДО.*');
+      lines.push('🚨 *Превышен порог 30% по ОРВИ — требуется перевод класса на ДО.*');
     } else if (pct >= 20) {
       lines.push('');
-      lines.push('ℹ️ *Порог 20–29% по ОРВИ — отмена кабинетной системы.*');
+      lines.push('📌 *Порог 20–29% по ОРВИ — отмена кабинетной системы.*');
     }
 
     document.getElementById('reportText').value = lines.join('\n');
@@ -739,9 +739,18 @@
   }
 
   function shareWhatsApp() {
-    const text = document.getElementById('reportText').value;
+    let text = document.getElementById('reportText').value;
+    text = text.normalize('NFC').replace(/\uFE0F/g, '');
     const encoded = encodeURIComponent(text);
-    window.open(`https://wa.me/?text=${encoded}`, '_blank');
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (isMobile) {
+      window.location.href = 'whatsapp://send?text=' + encoded;
+      setTimeout(function () {
+        if (!document.hidden) window.open('https://api.whatsapp.com/send?text=' + encoded, '_blank');
+      }, 1500);
+    } else {
+      window.open('https://api.whatsapp.com/send?text=' + encoded, '_blank');
+    }
   }
 
   function openSettings() {
