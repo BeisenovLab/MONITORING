@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1e3a8a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Посещаемость">
+  <title>Учёт посещаемости и ОРВИ</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --wa: #25d366;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 90px;
+    }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .header-sub {
+      font-size: 12px;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    .btn-icon {
+      background: rgba(255,255,255,0.18);
+      border: none;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-icon:active {
+      background: rgba(255,255,255,0.3);
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: var(--card);
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .stat-item {
+      padding: 4px 2px;
+      border-radius: 8px;
+    }
+
+    .stat-val {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .alert-banner {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: none;
+      line-height: 1.35;
+    }
+
+    .alert-warn {
+      background: var(--amber-bg);
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      display: block;
+    }
+
+    .alert-danger {
+      background: var(--red-bg);
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+      display: block;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .date-input {
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .btn-reset {
+      background: #e2e8f0;
+      color: #334155;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .student-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .student-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: background 0.15s;
+    }
+
+    .student-card.st-sick {
+      border-left: 4px solid var(--red);
+      background: #fffafa;
+    }
+
+    .student-card.st-excused {
+      border-left: 4px solid var(--amber);
+      background: #fffdf5;
+    }
+
+    .student-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .student-num {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+      width: 20px;
+      flex-shrink: 0;
+    }
+
+    .student-name {
+      font-size: 15px;
+      font-weight: 600;
+      word-break: break-word;
+      line-height: 1.25;
+    }
+
+    .status-group {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .st-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 8px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 54px;
+      text-align: center;
+      transition: all 0.1s;
+    }
+
+    .st-btn.active-present {
+      background: var(--green-bg);
+      color: var(--green);
+      border-color: #86efac;
+    }
+
+    .st-btn.active-sick {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+    }
+
+    .st-btn.active-excused {
+      background: var(--amber);
+      color: #fff;
+      border-color: var(--amber);
+    }
+
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: center;
+      z-index: 20;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+
+    .btn-generate {
+      width: 100%;
+      max-width: 600px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-generate:active {
+      opacity: 0.9;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background: var(--card);
+      width: 100%;
+      max-width: 600px;
+      border-radius: 18px 18px 0 0;
+      padding: 18px 16px 24px;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: slideUp 0.2s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .btn-close {
+      background: #f1f5f9;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .report-box {
+      width: 100%;
+      min-height: 230px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--text);
+      background: #f8fafc;
+      resize: vertical;
+      margin-bottom: 12px;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-copy {
+      background: #e2e8f0;
+      color: var(--text);
+      border: none;
+      padding: 13px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-wa {
+      background: var(--wa);
+      color: #fff;
+      border: none;
+      padding: 13px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: #334155;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      margin-bottom: 12px;
+    }
+
+    .list-textarea {
+      width: 100%;
+      min-height: 200px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      line-height: 1.4;
+      margin-bottom: 8px;
+    }
+
+    .hint-text {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      line-height: 1.35;
+    }
+
+    .btn-save {
+      width: 100%;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 13px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      background: var(--card);
+      border-radius: 12px;
+      border: 1px dashed #cbd5e1;
+    }
+
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 100;
+      display: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div>
+      <h1 class="header-title" id="headerClassTitle">Мой класс</h1>
+      <div class="header-sub" id="headerSub">Учёт посещаемости и ОРВИ</div>
+    </div>
+    <button type="button" class="btn-icon" id="btnOpenSettings">⚙️ Список</button>
+  </div>
+</header>
+
+<div class="toast" id="toast">Скопировано</div>
+
+<div class="container">
+  <div class="stats-bar">
+    <div class="stat-item">
+      <div class="stat-val" id="statTotal">0</div>
+      <div class="stat-lbl">Всего</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" style="color: var(--green);" id="statPresent">0</div>
+      <div class="stat-lbl">Есть</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" style="color: var(--red);" id="statSick">0</div>
+      <div class="stat-lbl">Болеют</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" id="statPercent">0%</div>
+      <div class="stat-lbl">ОРВИ %</div>
+    </div>
+  </div>
+
+  <div id="alertBanner" class="alert-banner"></div>
+
+  <div class="toolbar">
+    <input type="date" id="reportDate" class="date-input">
+    <button type="button" class="btn-reset" id="btnResetAll">Сбросить на «Есть»</button>
+  </div>
+
+  <div id="studentList" class="student-list"></div>
+</div>
+
+<div class="bottom-bar">
+  <button type="button" class="btn-generate" id="btnGenerateReport">Сформировать отчёт</button>
+</div>
+
+<!-- Модальное окно отчёта -->
+<div class="modal-backdrop" id="reportModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2 class="modal-title">Готовый отчёт</h2>
+      <button type="button" class="btn-close" id="btnCloseReport">✕</button>
+    </div>
+    <textarea id="reportText" class="report-box"></textarea>
+    <div class="action-grid">
+      <button type="button" class="btn-copy" id="btnCopyReport">📋 Копировать</button>
+      <button type="button" class="btn-wa" id="btnShareWa">💬 В WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно настроек списка -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2 class="modal-title">Настройка класса и списка</h2>
+      <button type="button" class="btn-close" id="btnCloseSettings">✕</button>
+    </div>
+    <label class="field-label" for="classNameInput">Название класса / группы</label>
+    <input type="text" id="classNameInput" class="text-input" placeholder="Например: 5 «А» класс">
+
+    <label class="field-label" for="studentsTextarea">Список учащихся (каждый с новой строки)</label>
+    <textarea id="studentsTextarea" class="list-textarea" placeholder="Ахметов Алихан&#10;Бекова Амина&#10;Сериков Дамир"></textarea>
+    <div class="hint-text">
+      Можно скопировать столбец фамилий из Excel или Kundelik и вставить сюда. Нумерация в начале строк удалится автоматически. Данные сохраняются в памяти телефона и работают без интернета.
+    </div>
+    <button type="button" class="btn-save" id="btnSaveSettings">Сохранить список</button>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'school_attendance_pwa_v1';
+
+  let appState = {
+    className: 'Мой класс',
+    students: []
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.students)) {
+          appState = parsed;
+        }
+      }
+    } catch (e) {}
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    document.getElementById('reportDate').value = `${yyyy}-${mm}-${dd}`;
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    } catch (e) {}
+  }
+
+  function render() {
+    document.getElementById('headerClassTitle').textContent = appState.className || 'Мой класс';
+
+    const listEl = document.getElementById('studentList');
+    listEl.innerHTML = '';
+
+    if (appState.students.length === 0) {
+      const emptyDiv = document.createElement('div');
+      emptyDiv.className = 'empty-state';
+      emptyDiv.innerHTML = `
+        <div style="font-size: 32px; margin-bottom: 8px;">📋</div>
+        <div style="font-weight: 700; margin-bottom: 6px;">Список учащихся пуст</div>
+        <div style="font-size: 13px; color: var(--muted); margin-bottom: 14px;">Нажмите кнопку ниже, чтобы добавить учеников вашего класса</div>
+        <button type="button" class="btn-save" id="btnEmptyAdd" style="max-width: 220px;">Добавить учеников</button>
+      `;
+      listEl.appendChild(emptyDiv);
+      document.getElementById('btnEmptyAdd').addEventListener('click', openSettings);
+    } else {
+      appState.students.forEach((st, idx) => {
+        const card = document.createElement('div');
+        card.className = 'student-card' +
+          (st.status === 'sick' ? ' st-sick' : st.status === 'excused' ? ' st-excused' : '');
+
+        card.innerHTML = `
+          <div class="student-info">
+            <span class="student-num">${idx + 1}.</span>
+            <span class="student-name">${escapeHtml(st.name)}</span>
+          </div>
+          <div class="status-group">
+            <button type="button" class="st-btn ${st.status === 'present' ? 'active-present' : ''}" data-idx="${idx}" data-st="present">Есть</button>
+            <button type="button" class="st-btn ${st.status === 'sick' ? 'active-sick' : ''}" data-idx="${idx}" data-st="sick">Болеет</button>
+            <button type="button" class="st-btn ${st.status === 'excused' ? 'active-excused' : ''}" data-idx="${idx}" data-st="excused">Уваж.</button>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+
+      listEl.querySelectorAll('.st-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const i = Number(this.getAttribute('data-idx'));
+          const s = this.getAttribute('data-st');
+          setStatus(i, s);
+        });
+      });
+    }
+
+    updateStats();
+  }
+
+  function setStatus(index, status) {
+    appState.students[index].status = status;
+    saveState();
+    render();
+  }
+
+  function resetStatuses() {
+    appState.students.forEach(s => s.status = 'present');
+    saveState();
+    render();
+    showToast('Все отмечены как присутствующие');
+  }
+
+  function updateStats() {
+    const total = appState.students.length;
+    const sick = appState.students.filter(s => s.status === 'sick').length;
+    const excused = appState.students.filter(s => s.status === 'excused').length;
+    const present = total - sick - excused;
+    const pct = total > 0 ? ((sick / total) * 100) : 0;
+    const pctText = Number.isInteger(pct) ? pct + '%' : pct.toFixed(1) + '%';
+
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statPresent').textContent = present;
+    document.getElementById('statSick').textContent = sick;
+
+    const pctEl = document.getElementById('statPercent');
+    pctEl.textContent = pctText;
+    pctEl.style.color = pct >= 30 ? 'var(--red)' : pct >= 20 ? 'var(--amber)' : 'var(--text)';
+
+    const banner = document.getElementById('alertBanner');
+    banner.className = 'alert-banner';
+    if (total > 0 && pct >= 30) {
+      banner.classList.add('alert-danger');
+      banner.textContent = `⚠️ Порог ОРВИ ${pctText} (≥30%): класс подлежит переводу на дистанционное обучение (СанПиН РК).`;
+    } else if (total > 0 && pct >= 20) {
+      banner.classList.add('alert-warn');
+      banner.textContent = `ℹ️ Уровень ОРВИ ${pctText} (20–29%): отмена кабинетной системы и меднаблюдение 7 дней.`;
+    }
+  }
+
+  function formatDateRu(isoDate) {
+    if (!isoDate) return '';
+    const [y, m, d] = isoDate.split('-');
+    return `${d}.${m}.${y}`;
+  }
+
+  function generateReport() {
+    const total = appState.students.length;
+    if (total === 0) {
+      openSettings();
+      return;
+    }
+
+    const sickList = appState.students.filter(s => s.status === 'sick');
+    const excusedList = appState.students.filter(s => s.status === 'excused');
+    const presentCount = total - sickList.length - excusedList.length;
+    const pct = ((sickList.length / total) * 100);
+    const pctStr = Number.isInteger(pct) ? pct : pct.toFixed(1);
+
+    const dateStr = formatDateRu(document.getElementById('reportDate').value);
+    const cls = appState.className.trim() || 'Класс';
+
+    const lines = [];
+    lines.push('📊 *Отчёт по посещаемости*');
+    lines.push(`🏫 Класс: *${cls}*`);
+    if (dateStr) lines.push(`📅 Дата: ${dateStr}`);
+    lines.push('');
+    lines.push(`👥 По списку: *${total}*`);
+    lines.push(`✅ Присутствуют: *${presentCount}*`);
+    lines.push(`🤒 Болеют (ОРВИ): *${sickList.length}* (*${pctStr}%*)`);
+    lines.push(`📝 По уважительной причине: *${excusedList.length}*`);
+
+    if (sickList.length > 0) {
+      lines.push('');
+      lines.push('*Болеют:*');
+      sickList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
+    }
+
+    if (excusedList.length > 0) {
+      lines.push('');
+      lines.push('*По уважительной причине:*');
+      excusedList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
+    }
+
+    if (pct >= 30) {
+      lines.push('');
+      lines.push('⚠️ *Превышен порог 30% по ОРВИ — требуется перевод класса на ДО.*');
+    } else if (pct >= 20) {
+      lines.push('');
+      lines.push('ℹ️ *Порог 20–29% по ОРВИ — отмена кабинетной системы.*');
+    }
+
+    document.getElementById('reportText').value = lines.join('\n');
+    document.getElementById('reportModal').classList.add('open');
+  }
+
+  async function copyReport() {
+    const textarea = document.getElementById('reportText');
+    textarea.select();
+    textarea.setSelectionRange(0, 99999);
+    try {
+      await navigator.clipboard.writeText(textarea.value);
+      showToast('Отчёт скопирован в буфер');
+    } catch (e) {
+      document.execCommand('copy');
+      showToast('Отчёт скопирован');
+    }
+  }
+
+  function shareWhatsApp() {
+    const text = document.getElementById('reportText').value;
+    const encoded = encodeURIComponent(text);
+    window.open(`https://wa.me/?text=${encoded}`, '_blank');
+  }
+
+  function openSettings() {
+    document.getElementById('classNameInput').value = appState.className === 'Мой класс' ? '' : appState.className;
+    document.getElementById('studentsTextarea').value = appState.students.map(s => s.name).join('\n');
+    document.getElementById('settingsModal').classList.add('open');
+  }
+
+  function saveSettings() {
+    const clsName = document.getElementById('classNameInput').value.trim() || 'Мой класс';
+    const rawLines = document.getElementById('studentsTextarea').value.split(/\r?\n/);
+
+    const oldStatusMap = {};
+    appState.students.forEach(s => {
+      oldStatusMap[s.name.toLowerCase()] = s.status;
+    });
+
+    const newStudents = [];
+    rawLines.forEach(line => {
+      const cleaned = line.replace(/^\s*\d+[\.\)\-\s]+/, '').trim();
+      if (cleaned) {
+        newStudents.push({
+          name: cleaned,
+          status: oldStatusMap[cleaned.toLowerCase()] || 'present'
+        });
+      }
+    });
+
+    appState.className = clsName;
+    appState.students = newStudents;
+    saveState();
+    closeModal('settingsModal');
+    render();
+    showToast('Список сохранён');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => {
+      t.style.display = 'none';
+    }, 2200);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  document.getElementById('btnOpenSettings').addEventListener('click', openSettings);
+  document.getElementById('btnResetAll').addEventListener('click', resetStatuses);
+  document.getElementById('btnGenerateReport').addEventListener('click', generateReport);
+  document.getElementById('btnCloseReport').addEventListener('click', () => closeModal('reportModal'));
+  document.getElementById('btnCopyReport').addEventListener('click', copyReport);
+  document.getElementById('btnShareWa').addEventListener('click', shareWhatsApp);
+  document.getElementById('btnCloseSettings').addEventListener('click', () => closeModal('settingsModal'));
+  document.getElementById('btnSaveSettings').addEventListener('click', saveSettings);
+
+  document.getElementById('reportModal').addEventListener('click', e => {
+    if (e.target.id === 'reportModal') closeModal('reportModal');
+  });
+  document.getElementById('settingsModal').addEventListener('click', e => {
+    if (e.target.id === 'settingsModal') closeModal('settingsModal');
+  });
+  loadState();
+  render();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
