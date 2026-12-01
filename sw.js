@@ -1,4 +1,4 @@
-const CACHE = 'orvi-v5';
+const CACHE = 'orvi-v6';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

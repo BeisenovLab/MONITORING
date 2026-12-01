@@ -871,53 +871,37 @@
     }
 
     const dateStr = formatDateRu(document.getElementById('reportDate').value);
-    const lines = [];
-    lines.push('📊 *Отчёт по посещаемости*');
-    if (dateStr) lines.push(`📅 Дата: ${dateStr}`);
-
+    const lines = ['Посещаемость ' + dateStr];
     let tTotal = 0, tSick = 0, tIll = 0, tExc = 0;
 
     chosen.forEach(c => {
       const total = c.students.length;
-      const sickList = c.students.filter(s => s.status === 'sick');
-      const illList = c.students.filter(s => s.status === 'ill');
-      const excList = c.students.filter(s => s.status === 'excused');
-      const present = total - sickList.length - illList.length - excList.length;
-      const pct = total > 0 ? (sickList.length / total) * 100 : 0;
-      tTotal += total; tSick += sickList.length; tIll += illList.length; tExc += excList.length;
+      const sickL = c.students.filter(s => s.status === 'sick');
+      const illL = c.students.filter(s => s.status === 'ill');
+      const excL = c.students.filter(s => s.status === 'excused');
+      const present = total - sickL.length - illL.length - excL.length;
+      const pct = total > 0 ? (sickL.length / total) * 100 : 0;
+      tTotal += total; tSick += sickL.length; tIll += illL.length; tExc += excL.length;
 
-      lines.push('');
-      lines.push(`🏫 *${c.name}*`);
-      lines.push(`👥 По списку: ${total} | ✅ Есть: ${present}`);
-      lines.push(`🤒 ОРВИ: ${sickList.length} (${fmtPct(pct)}%)`);
-      lines.push(`🩺 Другая болезнь (не ОРВИ): ${illList.length}`);
-      lines.push(`📝 По уваж. причине: ${excList.length}`);
-      if (sickList.length) {
-        lines.push('*ОРВИ:*');
-        sickList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
-      }
-      if (illList.length) {
-        lines.push('*Другая болезнь (не ОРВИ):*');
-        illList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
-      }
-      if (excList.length) {
-        lines.push('*По уважительной причине:*');
-        excList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
-      }
-      if (pct >= 30) lines.push('🚨 *Порог 30% — перевод класса на ДО.*');
-      else if (pct >= 20) lines.push('📌 *Порог 20–29% — отмена кабинетной системы.*');
+      let head = `*${c.name}*: ${total} уч., есть ${present}, ОРВИ ${sickL.length} (${fmtPct(pct)}%)`;
+      if (illL.length) head += `, др. болезнь ${illL.length}`;
+      if (excL.length) head += `, уваж. ${excL.length}`;
+      if (pct >= 30) head += ' — порог 30%, ДО';
+      else if (pct >= 20) head += ' — порог 20%';
+      lines.push(head);
+
+      const names = a => a.map(s => s.name).join(', ');
+      if (sickL.length) lines.push('ОРВИ: ' + names(sickL));
+      if (illL.length) lines.push('Др. болезнь: ' + names(illL));
+      if (excL.length) lines.push('Уваж.: ' + names(excL));
     });
 
     if (chosen.length > 1) {
       const tPct = tTotal > 0 ? (tSick / tTotal) * 100 : 0;
-      lines.push('');
-      lines.push('━━━━━━━━━━');
-      lines.push(`📈 *ИТОГО (${chosen.length} кл.)*`);
-      lines.push(`👥 По списку: *${tTotal}*`);
-      lines.push(`✅ Присутствуют: *${tTotal - tSick - tIll - tExc}*`);
-      lines.push(`🤒 ОРВИ: *${tSick}* (*${fmtPct(tPct)}%* от общего числа)`);
-      lines.push(`🩺 Другая болезнь (не ОРВИ): *${tIll}*`);
-      lines.push(`📝 По уваж. причине: *${tExc}*`);
+      let tot = `*ИТОГО*: ${tTotal} уч., есть ${tTotal - tSick - tIll - tExc}, ОРВИ ${tSick} (${fmtPct(tPct)}%)`;
+      if (tIll) tot += `, др. болезнь ${tIll}`;
+      if (tExc) tot += `, уваж. ${tExc}`;
+      lines.push(tot);
     }
 
     box.value = lines.join('\n');
@@ -1055,7 +1039,7 @@
     if (e.target.id === 'settingsModal') closeModal('settingsModal');
   });
 
-  const APP_VERSION = '3.2';
+  const APP_VERSION = '3.3';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   async function updateApp() {
