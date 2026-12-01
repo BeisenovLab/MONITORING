@@ -93,8 +93,8 @@
 
     .stats-bar {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
       background: var(--card);
       padding: 10px;
       border-radius: 12px;
@@ -187,6 +187,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       transition: background 0.15s;
     }
@@ -206,7 +207,7 @@
       align-items: center;
       gap: 8px;
       min-width: 0;
-      flex: 1;
+      flex: 1 1 100%;
     }
 
     .student-num {
@@ -227,7 +228,7 @@
     .status-group {
       display: flex;
       gap: 5px;
-      flex-shrink: 0;
+      width: 100%;
     }
 
     .st-btn {
@@ -239,7 +240,8 @@
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
-      min-width: 54px;
+      flex: 1;
+      min-width: 0;
       text-align: center;
       transition: all 0.1s;
     }
@@ -254,6 +256,24 @@
       background: var(--red);
       color: #fff;
       border-color: var(--red);
+    }
+
+    .st-btn.active-ill {
+      background: #7c3aed;
+      color: #fff;
+      border-color: #7c3aed;
+    }
+
+    .student-card.st-ill {
+      border-left: 4px solid #7c3aed;
+      background: #faf8ff;
+    }
+
+    .visit-counter {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
     }
 
     .st-btn.active-excused {
@@ -562,7 +582,11 @@
     </div>
     <div class="stat-item">
       <div class="stat-val" style="color: var(--red);" id="statSick">0</div>
-      <div class="stat-lbl">Болеют</div>
+      <div class="stat-lbl">ОРВИ</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" style="color: #7c3aed;" id="statIll">0</div>
+      <div class="stat-lbl">Др. бол.</div>
     </div>
     <div class="stat-item">
       <div class="stat-val" id="statPercent">0%</div>
@@ -583,6 +607,8 @@
     <button type="button" class="btn-update" id="btnUpdateApp">🔄 Обновить приложение</button>
     <div class="hint-text" style="margin:6px 0 0;text-align:center;">Версия <span id="appVersion"></span>. Списки и отметки сохранятся.</div>
   </div>
+
+  <div class="visit-counter" id="visitCounter"></div>
 </div>
 
 <div class="bottom-bar">
@@ -730,7 +756,7 @@
       cls.students.forEach((st, idx) => {
         const card = document.createElement('div');
         card.className = 'student-card' +
-          (st.status === 'sick' ? ' st-sick' : st.status === 'excused' ? ' st-excused' : '');
+          (st.status === 'sick' ? ' st-sick' : st.status === 'ill' ? ' st-ill' : st.status === 'excused' ? ' st-excused' : '');
 
         card.innerHTML = `
           <div class="student-info">
@@ -739,7 +765,8 @@
           </div>
           <div class="status-group">
             <button type="button" class="st-btn ${st.status === 'present' ? 'active-present' : ''}" data-idx="${idx}" data-st="present">Есть</button>
-            <button type="button" class="st-btn ${st.status === 'sick' ? 'active-sick' : ''}" data-idx="${idx}" data-st="sick">Болеет</button>
+            <button type="button" class="st-btn ${st.status === 'sick' ? 'active-sick' : ''}" data-idx="${idx}" data-st="sick">ОРВИ</button>
+            <button type="button" class="st-btn ${st.status === 'ill' ? 'active-ill' : ''}" data-idx="${idx}" data-st="ill">Болезнь</button>
             <button type="button" class="st-btn ${st.status === 'excused' ? 'active-excused' : ''}" data-idx="${idx}" data-st="excused">Уваж.</button>
           </div>
         `;
@@ -777,14 +804,16 @@
     const students = activeClass().students;
     const total = students.length;
     const sick = students.filter(s => s.status === 'sick').length;
+    const ill = students.filter(s => s.status === 'ill').length;
     const excused = students.filter(s => s.status === 'excused').length;
-    const present = total - sick - excused;
+    const present = total - sick - ill - excused;
     const pct = total > 0 ? ((sick / total) * 100) : 0;
     const pctText = fmtPct(pct) + '%';
 
     document.getElementById('statTotal').textContent = total;
     document.getElementById('statPresent').textContent = present;
     document.getElementById('statSick').textContent = sick;
+    document.getElementById('statIll').textContent = ill;
 
     const pctEl = document.getElementById('statPercent');
     pctEl.textContent = pctText;
@@ -824,7 +853,7 @@
       const empty = c.students.length === 0;
       label.innerHTML = `<input type="checkbox" value="${c.id}" ${empty ? 'disabled' : 'checked'}>
         <span>${escapeHtml(c.name)}</span>
-        <small>${empty ? 'пусто' : c.students.length + ' уч., болеют ' + sick}</small>`;
+        <small>${empty ? 'пусто' : c.students.length + ' уч., ОРВИ ' + sick}</small>`;
       picker.appendChild(label);
     });
     picker.querySelectorAll('input').forEach(i => i.addEventListener('change', buildReport));
@@ -846,24 +875,30 @@
     lines.push('📊 *Отчёт по посещаемости*');
     if (dateStr) lines.push(`📅 Дата: ${dateStr}`);
 
-    let tTotal = 0, tSick = 0, tExc = 0;
+    let tTotal = 0, tSick = 0, tIll = 0, tExc = 0;
 
     chosen.forEach(c => {
       const total = c.students.length;
       const sickList = c.students.filter(s => s.status === 'sick');
+      const illList = c.students.filter(s => s.status === 'ill');
       const excList = c.students.filter(s => s.status === 'excused');
-      const present = total - sickList.length - excList.length;
+      const present = total - sickList.length - illList.length - excList.length;
       const pct = total > 0 ? (sickList.length / total) * 100 : 0;
-      tTotal += total; tSick += sickList.length; tExc += excList.length;
+      tTotal += total; tSick += sickList.length; tIll += illList.length; tExc += excList.length;
 
       lines.push('');
       lines.push(`🏫 *${c.name}*`);
       lines.push(`👥 По списку: ${total} | ✅ Есть: ${present}`);
-      lines.push(`🤒 Болеют (ОРВИ): ${sickList.length} (${fmtPct(pct)}%)`);
+      lines.push(`🤒 ОРВИ: ${sickList.length} (${fmtPct(pct)}%)`);
+      lines.push(`🩺 Другая болезнь (не ОРВИ): ${illList.length}`);
       lines.push(`📝 По уваж. причине: ${excList.length}`);
       if (sickList.length) {
-        lines.push('*Болеют:*');
+        lines.push('*ОРВИ:*');
         sickList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
+      }
+      if (illList.length) {
+        lines.push('*Другая болезнь (не ОРВИ):*');
+        illList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
       }
       if (excList.length) {
         lines.push('*По уважительной причине:*');
@@ -879,8 +914,9 @@
       lines.push('━━━━━━━━━━');
       lines.push(`📈 *ИТОГО (${chosen.length} кл.)*`);
       lines.push(`👥 По списку: *${tTotal}*`);
-      lines.push(`✅ Присутствуют: *${tTotal - tSick - tExc}*`);
-      lines.push(`🤒 Болеют (ОРВИ): *${tSick}* (*${fmtPct(tPct)}%* от общего числа)`);
+      lines.push(`✅ Присутствуют: *${tTotal - tSick - tIll - tExc}*`);
+      lines.push(`🤒 ОРВИ: *${tSick}* (*${fmtPct(tPct)}%* от общего числа)`);
+      lines.push(`🩺 Другая болезнь (не ОРВИ): *${tIll}*`);
       lines.push(`📝 По уваж. причине: *${tExc}*`);
     }
 
@@ -1019,7 +1055,7 @@
     if (e.target.id === 'settingsModal') closeModal('settingsModal');
   });
 
-  const APP_VERSION = '3.1';
+  const APP_VERSION = '3.2';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   async function updateApp() {
@@ -1038,8 +1074,39 @@
   }
   document.getElementById('btnUpdateApp').addEventListener('click', updateApp);
 
+  function countVisit() {
+    const KEY = 'orvi_visits_v1';
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const dayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const monthKey = dayKey.slice(0, 7);
+    let v = { days: {}, months: {}, total: 0 };
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) v = JSON.parse(raw);
+    } catch (e) {}
+    v.days = v.days || {}; v.months = v.months || {}; v.total = v.total || 0;
+
+    let counted = false;
+    try { counted = sessionStorage.getItem('orvi_counted') === '1'; } catch (e) {}
+    if (!counted) {
+      v.days[dayKey] = (v.days[dayKey] || 0) + 1;
+      v.months[monthKey] = (v.months[monthKey] || 0) + 1;
+      v.total += 1;
+      const dayKeys = Object.keys(v.days).sort();
+      while (dayKeys.length > 62) delete v.days[dayKeys.shift()];
+      try {
+        localStorage.setItem(KEY, JSON.stringify(v));
+        sessionStorage.setItem('orvi_counted', '1');
+      } catch (e) {}
+    }
+    document.getElementById('visitCounter').textContent =
+      `Заходов в приложение: сегодня ${v.days[dayKey] || 0} · в этом месяце ${v.months[monthKey] || 0} · всего ${v.total}`;
+  }
+
   loadState();
   render();
+  countVisit();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
