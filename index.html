@@ -521,6 +521,18 @@
       cursor: pointer;
       margin-top: 10px;
     }
+
+    .update-box { margin-top: 18px; text-align: center; }
+    .btn-update {
+      background: #e2e8f0;
+      color: var(--text);
+      border: none;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -566,6 +578,11 @@
   </div>
 
   <div id="studentList" class="student-list"></div>
+
+  <div class="update-box">
+    <button type="button" class="btn-update" id="btnUpdateApp">🔄 Обновить приложение</button>
+    <div class="hint-text" style="margin:6px 0 0;text-align:center;">Версия <span id="appVersion"></span>. Списки и отметки сохранятся.</div>
+  </div>
 </div>
 
 <div class="bottom-bar">
@@ -1001,6 +1018,25 @@
   document.getElementById('settingsModal').addEventListener('click', e => {
     if (e.target.id === 'settingsModal') closeModal('settingsModal');
   });
+
+  const APP_VERSION = '3.1';
+  document.getElementById('appVersion').textContent = APP_VERSION;
+
+  async function updateApp() {
+    showToast('Обновляю…');
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+      if (window.caches) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+    } catch (e) {}
+    location.replace(location.pathname + '?u=' + Date.now());
+  }
+  document.getElementById('btnUpdateApp').addEventListener('click', updateApp);
 
   loadState();
   render();
