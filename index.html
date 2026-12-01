@@ -465,6 +465,62 @@
       display: none;
       box-shadow: 0 4px 12px rgba(0,0,0,0.2);
     }
+
+    .class-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 0 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .class-tab {
+      flex: 0 0 auto;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .class-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .class-tab.add {
+      border-style: dashed;
+      color: var(--primary);
+    }
+    .pick-list { margin-bottom: 12px; }
+    .pick-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 6px;
+      font-size: 15px;
+      font-weight: 600;
+      background: #f8fafc;
+    }
+    .pick-item input { width: 20px; height: 20px; }
+    .pick-item small { color: var(--muted); font-weight: 400; margin-left: auto; }
+    .btn-danger {
+      width: 100%;
+      background: var(--red-bg);
+      color: var(--red);
+      border: none;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+    }
   </style>
 </head>
 <body>
@@ -475,13 +531,14 @@
       <h1 class="header-title" id="headerClassTitle">Мой класс</h1>
       <div class="header-sub" id="headerSub">Учёт посещаемости и ОРВИ</div>
     </div>
-    <button type="button" class="btn-icon" id="btnOpenSettings">⚙️ Список</button>
+    <button type="button" class="btn-icon" id="btnOpenSettings">⚙️ Класс</button>
   </div>
 </header>
 
 <div class="toast" id="toast">Скопировано</div>
 
 <div class="container">
+  <div class="class-tabs" id="classTabs"></div>
   <div class="stats-bar">
     <div class="stat-item">
       <div class="stat-val" id="statTotal">0</div>
@@ -522,6 +579,8 @@
       <h2 class="modal-title">Готовый отчёт</h2>
       <button type="button" class="btn-close" id="btnCloseReport">✕</button>
     </div>
+    <div class="field-label">Какие классы включить в отчёт:</div>
+    <div class="pick-list" id="classPicker"></div>
     <textarea id="reportText" class="report-box"></textarea>
     <div class="action-grid">
       <button type="button" class="btn-copy" id="btnCopyReport">📋 Копировать</button>
@@ -534,7 +593,7 @@
 <div class="modal-backdrop" id="settingsModal">
   <div class="modal-sheet">
     <div class="modal-header">
-      <h2 class="modal-title">Настройка класса и списка</h2>
+      <h2 class="modal-title">Класс и список учащихся</h2>
       <button type="button" class="btn-close" id="btnCloseSettings">✕</button>
     </div>
     <label class="field-label" for="classNameInput">Название класса / группы</label>
@@ -545,28 +604,56 @@
     <div class="hint-text">
       Можно скопировать столбец фамилий из Excel или Kundelik и вставить сюда. Нумерация в начале строк удалится автоматически. Данные сохраняются в памяти телефона и работают без интернета.
     </div>
-    <button type="button" class="btn-save" id="btnSaveSettings">Сохранить список</button>
+    <button type="button" class="btn-save" id="btnSaveSettings">Сохранить</button>
+    <button type="button" class="btn-danger" id="btnDeleteClass">Удалить этот класс</button>
   </div>
 </div>
 
 <script>
-  const STORAGE_KEY = 'school_attendance_pwa_v1';
+  const STORAGE_KEY = 'school_attendance_pwa_v2';
+  const OLD_KEY = 'school_attendance_pwa_v1';
 
-  let appState = {
-    className: 'Мой класс',
-    students: []
-  };
+  let appState = { classes: [], activeId: null };
+  let creatingNew = false;
+
+  function newId() {
+    return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function activeClass() {
+    return appState.classes.find(c => c.id === appState.activeId) || appState.classes[0];
+  }
 
   function loadState() {
+    let loaded = false;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.students)) {
-          appState = parsed;
+        const p = JSON.parse(raw);
+        if (p && Array.isArray(p.classes) && p.classes.length) {
+          appState = p;
+          loaded = true;
+        }
+      }
+      if (!loaded) {
+        const old = localStorage.getItem(OLD_KEY);
+        if (old) {
+          const o = JSON.parse(old);
+          if (o && Array.isArray(o.students)) {
+            const c = { id: newId(), name: o.className || 'Мой класс', students: o.students };
+            appState = { classes: [c], activeId: c.id };
+            loaded = true;
+          }
         }
       }
     } catch (e) {}
+    if (!loaded) {
+      const c = { id: newId(), name: 'Мой класс', students: [] };
+      appState = { classes: [c], activeId: c.id };
+    }
+    if (!appState.classes.some(c => c.id === appState.activeId)) {
+      appState.activeId = appState.classes[0].id;
+    }
     const today = new Date();
     const yyyy = today.getFullYear();
     const mm = String(today.getMonth() + 1).padStart(2, '0');
@@ -580,25 +667,50 @@
     } catch (e) {}
   }
 
+  function renderTabs() {
+    const box = document.getElementById('classTabs');
+    box.innerHTML = '';
+    appState.classes.forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'class-tab' + (c.id === appState.activeId ? ' active' : '');
+      b.textContent = c.name;
+      b.addEventListener('click', () => {
+        appState.activeId = c.id;
+        saveState();
+        render();
+      });
+      box.appendChild(b);
+    });
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'class-tab add';
+    add.textContent = '+ Класс';
+    add.addEventListener('click', openNewClass);
+    box.appendChild(add);
+  }
+
   function render() {
-    document.getElementById('headerClassTitle').textContent = appState.className || 'Мой класс';
+    const cls = activeClass();
+    document.getElementById('headerClassTitle').textContent = cls.name || 'Мой класс';
+    renderTabs();
 
     const listEl = document.getElementById('studentList');
     listEl.innerHTML = '';
 
-    if (appState.students.length === 0) {
+    if (cls.students.length === 0) {
       const emptyDiv = document.createElement('div');
       emptyDiv.className = 'empty-state';
       emptyDiv.innerHTML = `
         <div style="font-size: 32px; margin-bottom: 8px;">📋</div>
         <div style="font-weight: 700; margin-bottom: 6px;">Список учащихся пуст</div>
-        <div style="font-size: 13px; color: var(--muted); margin-bottom: 14px;">Нажмите кнопку ниже, чтобы добавить учеников вашего класса</div>
+        <div style="font-size: 13px; color: var(--muted); margin-bottom: 14px;">Нажмите кнопку ниже, чтобы добавить учеников этого класса</div>
         <button type="button" class="btn-save" id="btnEmptyAdd" style="max-width: 220px;">Добавить учеников</button>
       `;
       listEl.appendChild(emptyDiv);
       document.getElementById('btnEmptyAdd').addEventListener('click', openSettings);
     } else {
-      appState.students.forEach((st, idx) => {
+      cls.students.forEach((st, idx) => {
         const card = document.createElement('div');
         card.className = 'student-card' +
           (st.status === 'sick' ? ' st-sick' : st.status === 'excused' ? ' st-excused' : '');
@@ -619,9 +731,7 @@
 
       listEl.querySelectorAll('.st-btn').forEach(btn => {
         btn.addEventListener('click', function() {
-          const i = Number(this.getAttribute('data-idx'));
-          const s = this.getAttribute('data-st');
-          setStatus(i, s);
+          setStatus(Number(this.getAttribute('data-idx')), this.getAttribute('data-st'));
         });
       });
     }
@@ -630,25 +740,30 @@
   }
 
   function setStatus(index, status) {
-    appState.students[index].status = status;
+    activeClass().students[index].status = status;
     saveState();
     render();
   }
 
   function resetStatuses() {
-    appState.students.forEach(s => s.status = 'present');
+    activeClass().students.forEach(s => s.status = 'present');
     saveState();
     render();
     showToast('Все отмечены как присутствующие');
   }
 
+  function fmtPct(p) {
+    return Number.isInteger(p) ? String(p) : p.toFixed(1);
+  }
+
   function updateStats() {
-    const total = appState.students.length;
-    const sick = appState.students.filter(s => s.status === 'sick').length;
-    const excused = appState.students.filter(s => s.status === 'excused').length;
+    const students = activeClass().students;
+    const total = students.length;
+    const sick = students.filter(s => s.status === 'sick').length;
+    const excused = students.filter(s => s.status === 'excused').length;
     const present = total - sick - excused;
     const pct = total > 0 ? ((sick / total) * 100) : 0;
-    const pctText = Number.isInteger(pct) ? pct + '%' : pct.toFixed(1) + '%';
+    const pctText = fmtPct(pct) + '%';
 
     document.getElementById('statTotal').textContent = total;
     document.getElementById('statPresent').textContent = present;
@@ -675,54 +790,84 @@
     return `${d}.${m}.${y}`;
   }
 
-  function generateReport() {
-    const total = appState.students.length;
-    if (total === 0) {
+  /* ---------- Отчёт ---------- */
+
+  function openReport() {
+    const withStudents = appState.classes.filter(c => c.students.length > 0);
+    if (withStudents.length === 0) {
       openSettings();
       return;
     }
+    const picker = document.getElementById('classPicker');
+    picker.innerHTML = '';
+    appState.classes.forEach(c => {
+      const sick = c.students.filter(s => s.status === 'sick').length;
+      const label = document.createElement('label');
+      label.className = 'pick-item';
+      const empty = c.students.length === 0;
+      label.innerHTML = `<input type="checkbox" value="${c.id}" ${empty ? 'disabled' : 'checked'}>
+        <span>${escapeHtml(c.name)}</span>
+        <small>${empty ? 'пусто' : c.students.length + ' уч., болеют ' + sick}</small>`;
+      picker.appendChild(label);
+    });
+    picker.querySelectorAll('input').forEach(i => i.addEventListener('change', buildReport));
+    buildReport();
+    document.getElementById('reportModal').classList.add('open');
+  }
 
-    const sickList = appState.students.filter(s => s.status === 'sick');
-    const excusedList = appState.students.filter(s => s.status === 'excused');
-    const presentCount = total - sickList.length - excusedList.length;
-    const pct = ((sickList.length / total) * 100);
-    const pctStr = Number.isInteger(pct) ? pct : pct.toFixed(1);
+  function buildReport() {
+    const ids = Array.from(document.querySelectorAll('#classPicker input:checked')).map(i => i.value);
+    const chosen = appState.classes.filter(c => ids.includes(c.id));
+    const box = document.getElementById('reportText');
+    if (chosen.length === 0) {
+      box.value = 'Выберите хотя бы один класс.';
+      return;
+    }
 
     const dateStr = formatDateRu(document.getElementById('reportDate').value);
-    const cls = appState.className.trim() || 'Класс';
-
     const lines = [];
     lines.push('📊 *Отчёт по посещаемости*');
-    lines.push(`🏫 Класс: *${cls}*`);
     if (dateStr) lines.push(`📅 Дата: ${dateStr}`);
-    lines.push('');
-    lines.push(`👥 По списку: *${total}*`);
-    lines.push(`✅ Присутствуют: *${presentCount}*`);
-    lines.push(`🤒 Болеют (ОРВИ): *${sickList.length}* (*${pctStr}%*)`);
-    lines.push(`📝 По уважительной причине: *${excusedList.length}*`);
 
-    if (sickList.length > 0) {
+    let tTotal = 0, tSick = 0, tExc = 0;
+
+    chosen.forEach(c => {
+      const total = c.students.length;
+      const sickList = c.students.filter(s => s.status === 'sick');
+      const excList = c.students.filter(s => s.status === 'excused');
+      const present = total - sickList.length - excList.length;
+      const pct = total > 0 ? (sickList.length / total) * 100 : 0;
+      tTotal += total; tSick += sickList.length; tExc += excList.length;
+
       lines.push('');
-      lines.push('*Болеют:*');
-      sickList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
+      lines.push(`🏫 *${c.name}*`);
+      lines.push(`👥 По списку: ${total} | ✅ Есть: ${present}`);
+      lines.push(`🤒 Болеют (ОРВИ): ${sickList.length} (${fmtPct(pct)}%)`);
+      lines.push(`📝 По уваж. причине: ${excList.length}`);
+      if (sickList.length) {
+        lines.push('*Болеют:*');
+        sickList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
+      }
+      if (excList.length) {
+        lines.push('*По уважительной причине:*');
+        excList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
+      }
+      if (pct >= 30) lines.push('🚨 *Порог 30% — перевод класса на ДО.*');
+      else if (pct >= 20) lines.push('📌 *Порог 20–29% — отмена кабинетной системы.*');
+    });
+
+    if (chosen.length > 1) {
+      const tPct = tTotal > 0 ? (tSick / tTotal) * 100 : 0;
+      lines.push('');
+      lines.push('━━━━━━━━━━');
+      lines.push(`📈 *ИТОГО (${chosen.length} кл.)*`);
+      lines.push(`👥 По списку: *${tTotal}*`);
+      lines.push(`✅ Присутствуют: *${tTotal - tSick - tExc}*`);
+      lines.push(`🤒 Болеют (ОРВИ): *${tSick}* (*${fmtPct(tPct)}%* от общего числа)`);
+      lines.push(`📝 По уваж. причине: *${tExc}*`);
     }
 
-    if (excusedList.length > 0) {
-      lines.push('');
-      lines.push('*По уважительной причине:*');
-      excusedList.forEach((s, i) => lines.push(`${i + 1}. ${s.name}`));
-    }
-
-    if (pct >= 30) {
-      lines.push('');
-      lines.push('🚨 *Превышен порог 30% по ОРВИ — требуется перевод класса на ДО.*');
-    } else if (pct >= 20) {
-      lines.push('');
-      lines.push('📌 *Порог 20–29% по ОРВИ — отмена кабинетной системы.*');
-    }
-
-    document.getElementById('reportText').value = lines.join('\n');
-    document.getElementById('reportModal').classList.add('open');
+    box.value = lines.join('\n');
   }
 
   async function copyReport() {
@@ -753,9 +898,22 @@
     }
   }
 
+  /* ---------- Классы и списки ---------- */
+
   function openSettings() {
-    document.getElementById('classNameInput').value = appState.className === 'Мой класс' ? '' : appState.className;
-    document.getElementById('studentsTextarea').value = appState.students.map(s => s.name).join('\n');
+    creatingNew = false;
+    const cls = activeClass();
+    document.getElementById('classNameInput').value = cls.name === 'Мой класс' ? '' : cls.name;
+    document.getElementById('studentsTextarea').value = cls.students.map(s => s.name).join('\n');
+    document.getElementById('btnDeleteClass').style.display = appState.classes.length > 1 ? 'block' : 'none';
+    document.getElementById('settingsModal').classList.add('open');
+  }
+
+  function openNewClass() {
+    creatingNew = true;
+    document.getElementById('classNameInput').value = '';
+    document.getElementById('studentsTextarea').value = '';
+    document.getElementById('btnDeleteClass').style.display = 'none';
     document.getElementById('settingsModal').classList.add('open');
   }
 
@@ -763,28 +921,45 @@
     const clsName = document.getElementById('classNameInput').value.trim() || 'Мой класс';
     const rawLines = document.getElementById('studentsTextarea').value.split(/\r?\n/);
 
+    let cls;
+    if (creatingNew) {
+      cls = { id: newId(), name: clsName, students: [] };
+      appState.classes.push(cls);
+      appState.activeId = cls.id;
+    } else {
+      cls = activeClass();
+    }
+
     const oldStatusMap = {};
-    appState.students.forEach(s => {
-      oldStatusMap[s.name.toLowerCase()] = s.status;
-    });
+    cls.students.forEach(s => { oldStatusMap[s.name.toLowerCase()] = s.status; });
 
     const newStudents = [];
     rawLines.forEach(line => {
       const cleaned = line.replace(/^\s*\d+[\.\)\-\s]+/, '').trim();
       if (cleaned) {
-        newStudents.push({
-          name: cleaned,
-          status: oldStatusMap[cleaned.toLowerCase()] || 'present'
-        });
+        newStudents.push({ name: cleaned, status: oldStatusMap[cleaned.toLowerCase()] || 'present' });
       }
     });
 
-    appState.className = clsName;
-    appState.students = newStudents;
+    cls.name = clsName;
+    cls.students = newStudents;
+    creatingNew = false;
     saveState();
     closeModal('settingsModal');
     render();
-    showToast('Список сохранён');
+    showToast('Сохранено');
+  }
+
+  function deleteClass() {
+    if (appState.classes.length < 2) return;
+    const cls = activeClass();
+    if (!confirm('Удалить класс «' + cls.name + '» вместе со списком?')) return;
+    appState.classes = appState.classes.filter(c => c.id !== cls.id);
+    appState.activeId = appState.classes[0].id;
+    saveState();
+    closeModal('settingsModal');
+    render();
+    showToast('Класс удалён');
   }
 
   function closeModal(id) {
@@ -809,12 +984,16 @@
 
   document.getElementById('btnOpenSettings').addEventListener('click', openSettings);
   document.getElementById('btnResetAll').addEventListener('click', resetStatuses);
-  document.getElementById('btnGenerateReport').addEventListener('click', generateReport);
+  document.getElementById('btnGenerateReport').addEventListener('click', openReport);
+  document.getElementById('reportDate').addEventListener('change', () => {
+    if (document.getElementById('reportModal').classList.contains('open')) buildReport();
+  });
   document.getElementById('btnCloseReport').addEventListener('click', () => closeModal('reportModal'));
   document.getElementById('btnCopyReport').addEventListener('click', copyReport);
   document.getElementById('btnShareWa').addEventListener('click', shareWhatsApp);
   document.getElementById('btnCloseSettings').addEventListener('click', () => closeModal('settingsModal'));
   document.getElementById('btnSaveSettings').addEventListener('click', saveSettings);
+  document.getElementById('btnDeleteClass').addEventListener('click', deleteClass);
 
   document.getElementById('reportModal').addEventListener('click', e => {
     if (e.target.id === 'reportModal') closeModal('reportModal');
@@ -822,6 +1001,7 @@
   document.getElementById('settingsModal').addEventListener('click', e => {
     if (e.target.id === 'settingsModal') closeModal('settingsModal');
   });
+
   loadState();
   render();
 
